@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>NOC | GS</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    <style>
+        .kanban-board {
+            display: flex;
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            padding-bottom: 20px;
+        }
+        .kanban-col {
+            flex: 0 0 320px;
+            background-color: #f8f9fa;
+            border-radius: 5px;
+            padding: 10px;
+            margin-right: 15px;
+            min-height: 70vh;
+            transition: background-color 0.2s;
+        }
+        .kanban-col.drag-over {
+            background-color: #e9ecef;
+        }
+        .kanban-card {
+            background-color: #fff;
+            border: 1px solid #e0e0e0;
+            border-radius: 5px;
+            padding: 10px;
+            margin-bottom: 10px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            cursor: pointer;
+        }
+        .card-header-custom {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .link-status-on { color: #198754; font-weight: bold; }
+        .link-status-down { color: #dc3545; font-weight: bold; }
+        .link-status-default { color: #6c757d; font-weight: bold; }
+        .observacao-item {
+            border-left: 3px solid #0d6efd;
+            padding-left: 10px;
+            margin-bottom: 10px;
+            background-color: #f4f8ff;
+            border-radius: 4px;
+            position: relative;
+        }
+        .observacao-item .timestamp {
+            display: block;
+            font-size: 0.875rem;
+            color: #6c757d;
+            margin-bottom: 4px;
+            font-weight: bold;
+        }
+        .observacao-item .texto {
+            margin-bottom: 8px;
+            line-height: 1.4;
+        }
+        .observacao-item img {
+            max-width: 100%;
+            height: auto;
+            border-radius: 4px;
+            margin-top: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .foto-preview {
+            margin-top: 8px;
+            max-width: 100%;
+            height: auto;
+            border-radius: 4px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container-fluid mt-4">
+        <h1 class="mb-4 text-center text-primary">Plataforma NOC - Controle</h1>
+
+        <div class="d-flex justify-content-center mb-4 flex-wrap gap-2">
+            <button class="btn btn-lg btn-success" data-bs-toggle="modal" data-bs-target="#registroModal">
+                Novo Registro
+            </button>
+            <a href="dashboard.html" class="btn btn-lg btn-primary">
+                <i class="bi bi-speedometer2"></i> Dashboard
+            </a>
+            <div class="ms-auto d-flex align-items-center gap-2 flex-wrap">
+                <input type="text" id="filter-nome" class="form-control form-control-sm" placeholder="Buscar por nome ou sigla..." oninput="applyFilter()">
+                <select id="filter-status-link" class="form-select form-select-sm" onchange="applyFilter()">
+                    <option value="all">Todos Status</option>
+                    <option value="ON">ON</option>
+                    <option value="DOWN">DOWN</option>
+                    <option value="-----">-----</option>
+                </select>
+                <button class="btn btn-sm btn-outline-secondary" onclick="resetFilter()">Limpar Filtros</button>
+            </div>
+        </div>
+        <h3 class="mb-4">Consulta</h3>
+
+        <div id="kanban-board" class="kanban-board"></div>
+    </div>
+
+    <!-- Modal de Novo Registro -->
+    <div class="modal fade" id="registroModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header bg-success text-white">
+                    <h5 class="modal-title">Novo Registro de Loja/Link</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="add-loja-form" class="row g-3">
+                        <div class="col-md-5">
+                            <label for="nome" class="form-label">Nome da Loja (ou Sigla)</label>
+                            <input type="text" id="nome" class="form-control" required>
+                        </div>
+                        <div class="col-md-5">
+                            <label for="provedor" class="form-label">Nome do Provedor</label>
+                            <input type="text" id="provedor" class="form-control" required>
+                        </div>
+                        <div class="col-md-2">
+                            <label for="status_link" class="form-label">Status do Link</label>
+                            <select id="status_link" class="form-select" required>
+                                <option value="ON">ON</option>
+                                <option value="DOWN">DOWN</option>
+                                <option value="-----">-----</option>
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label for="observacao_link" class="form-label">Observação sobre o Link (O que foi feito?)</label>
+                            <textarea id="observacao_link" class="form-control" rows="2"></textarea>
+                        </div>
+                        <div class="col-12 text-end">
+                            <button type="submit" class="btn btn-success btn-lg">Registrar Loja</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Detalhes da Loja -->
+    <div class="modal fade" id="lojaDetailModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="lojaDetailTitle">Detalhes da Loja</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-6 border-end">
+                            <h6>Informações Gerais</h6>
+                            <p><strong>Loja:</strong> <span id="detail-nome"></span></p>
+                            <p><strong>ID/Código:</strong> <span id="detail-identificador"></span></p> 
+                            <p><strong>Provedor:</strong> <span id="detail-provedor"></span></p>
+                            <!-- Status Link agora é clicável -->
+                            <p>
+                                <strong>Status Link:</strong> 
+                                <span id="detail-status-link" class="clickable-status" style="cursor: pointer; font-weight: bold;">
+                                </span>
+                            </p>
+                            <p><strong>Status Controle:</strong> <span id="detail-status-controle"></span></p>
+                            <p><strong>Data Criação:</strong> <span id="detail-data-criacao"></span></p>
+                            <h6 class="mt-3">Observação Inicial</h6>
+                            <p id="detail-observacao-link"></p>
+
+                            <button id="btn-actions-status" class="btn btn-warning mt-3" data-bs-toggle="modal" data-bs-target="#statusActionModal">
+                                Ações de Status
+                            </button>
+                        </div>
+                        <div class="col-md-6">
+                            <h6>Histórico de Observações (Tasks)</h6>
+                            <div id="observacoes-list" class="mb-3" style="max-height: 300px; overflow-y: auto;"></div>
+
+                            <h6 class="mt-4">Adicionar Nova Task/Observação</h6>
+                            <form id="add-observacao-form">
+                                <input type="hidden" id="modal-loja-id">
+                                <textarea id="new-observacao-text" class="form-control mb-2" rows="3" placeholder="Descreva a nova task ou observação feita." required></textarea>
+                                <div class="mb-2">
+                                    <label for="new-observacao-foto" class="form-label">Anexar Foto (opcional):</label>
+                                    <input type="file" id="new-observacao-foto" class="form-control" accept="image/*">
+                                </div>
+                                <div id="foto-preview-container" class="mb-2">
+                                    <img id="foto-preview" class="foto-preview" alt="Preview da foto">
+                                </div>
+                                <button type="submit" class="btn btn-sm btn-primary">Adicionar Observação</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer d-flex justify-content-between w-100">
+                    <button type="button" class="btn btn-danger btn-sm" onclick="deleteLojaFromModal()">
+                        <i class="bi bi-trash"></i> Excluir Registro Definitivamente
+                    </button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Sair do Cartão Pop-up</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Ações de Status -->
+    <div class="modal fade" id="statusActionModal" tabindex="-1">
+        <div class="modal-dialog modal-sm">
+            <div class="modal-content">
+                <div class="modal-header bg-warning text-dark">
+                    <h5 class="modal-title">Ações de Status</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-2">
+                    <p class="text-muted small">Mudar o status de controle da Loja.</p>
+                    <div id="status-action-buttons" class="d-grid gap-2"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const API_BASE = '/api/lojas';
+            const kanbanBoard = document.getElementById('kanban-board');
+            const addLojaForm = document.getElementById('add-loja-form');
+            const addObservacaoForm = document.getElementById('add-observacao-form');
+            const statusActionButtonsDiv = document.getElementById('status-action-buttons');
+            let globalStatusChoices = [];
+            let currentNomeFilter = '';
+            let currentStatusFilter = 'all';
+
+            const formatDate = (isoString) => {
+                if (!isoString) return 'N/A';
+                const date = new Date(isoString);
+                return date.toLocaleDateString('pt-BR') + ' ' + date.toLocaleTimeString('pt-BR').substring(0, 5);
+            };
+            
+            const getLinkStatusClass = (status) => {
+                switch(status) {
+                    case 'ON': return 'link-status-on';
+                    case 'DOWN': return 'link-status-down';
+                    default: return 'link-status-default';
+                }
+            };
+
+            window.applyFilter = function() {
+                currentNomeFilter = document.getElementById('filter-nome').value.trim();
+                currentStatusFilter = document.getElementById('filter-status-link').value;
+                fetchAndRenderAll();
+            };
+
+            window.resetFilter = function() {
+                document.getElementById('filter-nome').value = '';
+                document.getElementById('filter-status-link').value = 'all';
+                currentNomeFilter = '';
+                currentStatusFilter = 'all';
+                fetchAndRenderAll();
+            };
+
+            async function fetchAndRenderAll() {
+                try {
+                    const response = await fetch(API_BASE);
+                    if (!response.ok) throw new Error(`Erro: ${response.statusText}`);
+                    const data = await response.json();
+                    globalStatusChoices = data.statusChoices;
+                    renderKanban(data.lojasPorStatus);
+                    renderStatusActionButtons();
+                } catch (error) {
+                    console.error('Erro:', error);
+                    kanbanBoard.innerHTML = `<div class="text-center text-danger w-100"><h4>Erro ao carregar Kanban.</h4></div>`;
+                }
+            }
+
+            function renderKanban(lojasPorStatus) {
+                kanbanBoard.innerHTML = '';
+                lojasPorStatus.forEach(colData => {
+                    const col = document.createElement('div');
+                    col.classList.add('kanban-col');
+                    col.setAttribute('data-status-key', colData.key);
+                    
+                    let filteredLojas = colData.lojas;
+
+                    if (currentStatusFilter !== 'all') {
+                        filteredLojas = filteredLojas.filter(l => l.status_link === currentStatusFilter);
+                    }
+
+                    if (currentNomeFilter) {
+                        const searchTerm = currentNomeFilter.toLowerCase();
+                        filteredLojas = filteredLojas.filter(l => 
+                            l.nome.toLowerCase().includes(searchTerm)
+                        );
+                    }
+
+                    col.innerHTML = `
+                        <h4 class="mb-3">${colData.title} (${filteredLojas.length})</h4>
+                        <div class="kanban-body">
+                            ${filteredLojas.map(loja => `
+                                <div class="kanban-card" data-loja-id="${loja.id}" onclick="showLojaDetails(${loja.id})" draggable="true">
+                                    <div class="card-header-custom">
+                                        <h5 class="text-primary mb-0">${loja.nome}</h5>
+                                        <span class="${getLinkStatusClass(loja.status_link)} small">${loja.status_link}</span>
+                                    </div>
+                                    <p class="mb-0 small text-muted">Data Criação: ${formatDate(loja.data_criacao).split(' ')[0]}</p>
+                                </div>
+                            `).join('')}
+                        </div>
+                    `;
+                    kanbanBoard.appendChild(col);
+                });
+                attachDragDropEvents();
+            }
+
+            function renderStatusActionButtons() {
+                statusActionButtonsDiv.innerHTML = '';
+                const deleteBtn = document.createElement('button');
+                deleteBtn.classList.add('btn', 'btn-dark');
+                deleteBtn.textContent = 'ENCERRAR/ARQUIVAR';
+                deleteBtn.onclick = () => updateStatusFromModal('5_Encerrado'); 
+                statusActionButtonsDiv.appendChild(deleteBtn);
+                
+                globalStatusChoices.forEach(status => {
+                    if(status.key === '1_Pendente' || status.key === '5_Encerrado') return; 
+                    const btn = document.createElement('button');
+                    btn.classList.add('btn', status.color, 'text-white');
+                    btn.textContent = status.title.split(' ')[1]; 
+                    btn.onclick = () => updateStatusFromModal(status.key);
+                    statusActionButtonsDiv.appendChild(btn);
+                });
+            }
+
+            // Função para configuração do clique no status link
+            function setupClickableStatus() {
+                const statusLinkSpan = document.getElementById('detail-status-link');
+                if (!statusLinkSpan) return;
+
+                statusLinkSpan.addEventListener('click', function() {
+                    const currentStatus = this.textContent.trim();
+                    const newStatus = currentStatus === 'ON' ? 'DOWN' : 'ON';
+
+                    this.textContent = newStatus;
+                    this.className = getLinkStatusClass(newStatus);
+                    updateStatusLink(newStatus);
+                });
+            }
+
+            async function updateStatusLink(newStatus) {
+                const lojaId = document.getElementById('modal-loja-id').value;
+                try {
+                    const response = await fetch(`${API_BASE}/${lojaId}/status-link`, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ novo_status_link: newStatus })
+                    });
+
+                    if (!response.ok) throw new Error('Falha ao atualizar status do link.');
+                    showLojaDetails(lojaId);
+
+                } catch (error) {
+                    alert('Erro ao atualizar status do link: ' + error.message);
+                }
+            }
+
+            window.showLojaDetails = async (lojaId) => {
+                const modal = new bootstrap.Modal(document.getElementById('lojaDetailModal'));
+                try {
+                    const response = await fetch(`${API_BASE}/${lojaId}`);
+                    const loja = await response.json();
+                    
+                    document.getElementById('modal-loja-id').value = lojaId;
+                    document.getElementById('lojaDetailTitle').textContent = `Detalhes: ${loja.nome}`;
+                    document.getElementById('detail-nome').textContent = loja.nome;
+                    document.getElementById('detail-identificador').textContent = loja.identificador;
+                    document.getElementById('detail-provedor').textContent = loja.provedor;
+                    document.getElementById('detail-status-link').innerHTML = `<span class="${getLinkStatusClass(loja.status_link)}">${loja.status_link}</span>`;
+                    document.getElementById('detail-status-controle').innerHTML = `<span class="${loja.status_cor} text-white p-1 rounded small">${loja.status_titulo}</span>`;
+                    document.getElementById('detail-data-criacao').textContent = formatDate(loja.data_criacao);
+                    document.getElementById('detail-observacao-link').textContent = loja.observacao_link || 'Nenhuma observação inicial.';
+                    renderObservacoes(loja.observacoes);
+                    modal.show();
+
+                    // Configura o clique no status link
+                    setTimeout(setupClickableStatus, 100);
+
+                } catch (error) {
+                    alert('Erro ao carregar detalhes.');
+                }
+            };
+
+            function renderObservacoes(observacoes) {
+                const list = document.getElementById('observacoes-list');
+                list.innerHTML = observacoes.length === 0 
+                    ? '<p class="text-muted small">Nenhuma task registrada.</p>'
+                    : observacoes
+                        .sort((a, b) => new Date(b.data_hora) - new Date(a.data_hora))
+                        .map(obs => {
+                            let fotoHtml = '';
+                            if (obs.fotoUrl) {
+                                fotoHtml = `<img src="${obs.fotoUrl}" class="img-fluid rounded mt-2" alt="Foto anexada" style="max-width: 100%; height: auto;">`;
+                            }
+                            return `
+                                <div class="observacao-item">
+                                    <span class="timestamp">${formatDate(obs.data_hora)}</span>
+                                    <div class="texto">${obs.texto}</div>
+                                    ${fotoHtml}
+                                </div>
+                            `;
+                        }).join('');
+            }
+
+            const fileInput = document.getElementById('new-observacao-foto');
+            const fotoPreview = document.getElementById('foto-preview');
+
+            fileInput.addEventListener('change', function(e) {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = function(e) {
+                        fotoPreview.src = e.target.result;
+                        fotoPreview.style.display = 'block';
+                    };
+                    reader.readAsDataURL(file);
+                } else {
+                    fotoPreview.style.display = 'none';
+                }
+            });
+
+            addObservacaoForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const lojaId = document.getElementById('modal-loja-id').value;
+                const texto = document.getElementById('new-observacao-text').value;
+                const fileInput = document.getElementById('new-observacao-foto');
+                const formData = new FormData();
+
+                formData.append('texto', texto);
+
+                if (fileInput.files.length > 0) {
+                    formData.append('foto', fileInput.files[0]);
+                }
+
+                try {
+                    const response = await fetch(`${API_BASE}/${lojaId}/observacao`, {
+                        method: 'POST',
+                        body: formData
+                    });
+
+                    if (!response.ok) {
+                        const errorData = await response.json();
+                        throw new Error(errorData.error || 'Falha ao adicionar observação.');
+                    }
+
+                    document.getElementById('new-observacao-text').value = '';
+                    document.getElementById('new-observacao-foto').value = '';
+                    fotoPreview.style.display = 'none';
+                    showLojaDetails(parseInt(lojaId)); 
+
+                } catch (error) {
+                    alert('Erro ao adicionar observação: ' + error.message);
+                }
+            });
+
+            // Atualizado: ao mudar para "Solucionado", status_link vira "ON"
+            window.updateStatusFromModal = async (novoStatusKey) => {
+                const lojaId = document.getElementById('modal-loja-id').value;
+                try {
+                    let statusLinkToUpdate = null;
+                    if (novoStatusKey === '4_Solucionado') {
+                        statusLinkToUpdate = 'ON';
+                    }
+
+                    await fetch(`${API_BASE}/${lojaId}/status`, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ novo_status: novoStatusKey })
+                    });
+
+                    if (statusLinkToUpdate) {
+                        await fetch(`${API_BASE}/${lojaId}/status-link`, {
+                            method: 'PUT',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ novo_status_link: statusLinkToUpdate })
+                        });
+                    }
+
+                    bootstrap.Modal.getInstance(document.getElementById('statusActionModal')).hide();
+                    bootstrap.Modal.getInstance(document.getElementById('lojaDetailModal')).hide();
+                    fetchAndRenderAll();
+
+                } catch (error) {
+                    alert('Erro ao atualizar status: ' + error.message);
+                }
+            };
+
+            addLojaForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const data = {
+                    nome: document.getElementById('nome').value,
+                    provedor: document.getElementById('provedor').value,
+                    status_link: document.getElementById('status_link').value,
+                    observacao_link: document.getElementById('observacao_link').value,
+                };
+                try {
+                    await fetch(API_BASE, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(data)
+                    });
+                    addLojaForm.reset();
+                    bootstrap.Modal.getInstance(document.getElementById('registroModal')).hide();
+                    fetchAndRenderAll(); 
+                } catch (error) {
+                    alert('Erro ao registrar loja: ' + error.message);
+                }
+            });
+
+            window.deleteLojaFromModal = async function() {
+                const lojaId = document.getElementById('modal-loja-id').value;
+                if (!confirm(`Tem certeza que deseja EXCLUIR DEFINITIVAMENTE a loja ID ${lojaId}? Esta ação é irreversível!`)) {
+                    return;
+                }
+                try {
+                    const response = await fetch(`${API_BASE}/${lojaId}`, { method: 'DELETE' });
+                    if (!response.ok) throw new Error('Falha ao excluir.');
+                    alert('Registro excluído com sucesso.');
+                    bootstrap.Modal.getInstance(document.getElementById('lojaDetailModal')).hide();
+                    fetchAndRenderAll();
+                } catch (error) {
+                    alert('Erro ao excluir: ' + error.message);
+                }
+            };
+
+            function dragStart(e) {
+                e.dataTransfer.setData('text/plain', e.target.dataset.lojaId);
+                e.target.style.opacity = '0.5';
+            }
+            function dragOver(e) { e.preventDefault(); }
+            function dragEnter(e) { e.preventDefault(); e.currentTarget.closest('.kanban-col')?.classList.add('drag-over'); }
+            function dragLeave(e) { e.currentTarget.closest('.kanban-col')?.classList.remove('drag-over'); }
+            async function drop(e) {
+                e.preventDefault();
+                const lojaId = e.dataTransfer.getData('text/plain');
+                const targetCol = e.currentTarget.closest('.kanban-col');
+                if (!targetCol) return;
+                targetCol.classList.remove('drag-over');
+                const novoStatus = targetCol.dataset.statusKey;
+                try {
+                    await fetch(`${API_BASE}/${lojaId}/status`, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ novo_status: novoStatus })
+                    });
+                    fetchAndRenderAll(); 
+                } catch (error) {
+                    alert('Erro ao atualizar status.');
+                }
+            }
+            function attachDragDropEvents() {
+                document.querySelectorAll('.kanban-card').forEach(card => {
+                    card.addEventListener('dragstart', dragStart);
+                });
+                document.querySelectorAll('.kanban-col').forEach(column => {
+                    column.addEventListener('dragover', dragOver);
+                    column.addEventListener('drop', drop);
+                    column.addEventListener('dragenter', dragEnter);
+                    column.addEventListener('dragleave', dragLeave);
+                });
+            }
+
+            fetchAndRenderAll();
+        });
+    </script>
+</body>
+</html>

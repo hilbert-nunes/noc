@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Dashboard Avançado - NOC</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            background-color: #f8f9fa;
+        }
+
+        .card-stats {
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+            transition: all 0.25s ease;
+            cursor: pointer;
+            border: none;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .card-stats:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+        }
+
+        .chart-container {
+            position: relative;
+            height: 320px;
+            margin: 25px 0;
+            background: #fff;
+            border-radius: 12px;
+            padding: 15px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+        }
+
+        .section-title {
+            font-weight: 700;
+            color: #212529;
+            margin: 35px 0 20px;
+            padding-bottom: 8px;
+            border-bottom: 2px solid #0d6efd;
+        }
+
+        .last-update {
+            text-align: right;
+            font-size: 0.875rem;
+            color: #6c757d;
+            margin-top: -15px;
+            margin-bottom: 15px;
+        }
+
+        /* Cores dos cards de KPI */
+        .card-blue {
+            background: linear-gradient(135deg, #0d6efd 0%, #0b5ed7 100%);
+            color: white;
+        }
+
+        .card-green {
+            background: linear-gradient(135deg, #198754 0%, #157347 100%);
+            color: white;
+        }
+
+        .card-red {
+            background: linear-gradient(135deg, #dc3545 0%, #bb2d3b 100%);
+            color: white;
+        }
+
+        .card-yellow {
+            background: linear-gradient(135deg, #ffc107 0%, #e0a800 100%);
+            color: #212529;
+        }
+
+        .card-body {
+            padding: 1.2rem;
+        }
+
+        h2.display-5 {
+            font-weight: 700;
+            font-size: 2.5rem;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container-fluid mt-4 px-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h1 class="text-primary"><i class="bi bi-graph-up"></i> Dashboard Avançado - NOC</h1>
+            <a href="index.html" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left"></i> Voltar
+            </a>
+        </div>
+        <p class="last-update" id="last-update">Última atualização: —</p>
+
+        <!-- KPI Cards -->
+        <div class="row mb-5 g-4">
+            <div class="col-xl-3 col-md-6">
+                <div class="card card-stats card-blue" onclick="showFilteredModal('all')">
+                    <div class="card-body text-center">
+                        <h5 class="card-title mb-2">Total de Lojas</h5>
+                        <h2 id="total-lojas" class="display-5 mb-0">0</h2>
+                    </div>
+                </div>
+            </div>
+            <div class="col-xl-3 col-md-6">
+                <div class="card card-stats card-green" onclick="showFilteredModal('ON')">
+                    <div class="card-body text-center">
+                        <h5 class="card-title mb-2">Links ON</h5>
+                        <h2 id="links-on" class="display-5 mb-0">0</h2>
+                    </div>
+                </div>
+            </div>
+            <div class="col-xl-3 col-md-6">
+                <div class="card card-stats card-red" onclick="showFilteredModal('DOWN')">
+                    <div class="card-body text-center">
+                        <h5 class="card-title mb-2">Links DOWN</h5>
+                        <h2 id="links-down" class="display-5 mb-0">0</h2>
+                    </div>
+                </div>
+            </div>
+            <div class="col-xl-3 col-md-6">
+                <div class="card card-stats card-yellow" onclick="showFilteredModal('pendente')">
+                    <div class="card-body text-center">
+                        <h5 class="card-title mb-2">Pendentes</h5>
+                        <h2 id="status-pendente" class="display-5 mb-0">0</h2>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Gráficos -->
+        <h2 class="section-title">Distribuição por Status de Controle</h2>
+        <div class="chart-container">
+            <canvas id="statusChart"></canvas>
+        </div>
+
+        <h2 class="section-title">Status dos Links</h2>
+        <div class="chart-container">
+            <canvas id="linkStatusChart"></canvas>
+        </div>
+
+        <h2 class="section-title">Registros por Dia (últimos 7 dias)</h2>
+        <div class="chart-container">
+            <canvas id="dailyChart"></canvas>
+        </div>
+    </div>
+
+    <!-- Modal de Lista -->
+    <div class="modal fade" id="filterModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="filterModalTitle">Detalhes</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="filterModalContent"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = '/api/lojas';
+        let statusChartInstance = null;
+        let linkStatusChartInstance = null;
+        let dailyChartInstance = null;
+        let isUpdating = false;
+        let currentData = [];
+
+        function formatLastUpdate() {
+            return new Date().toLocaleTimeString('pt-BR');
+        }
+
+        async function loadDashboardData() {
+            if (isUpdating) return;
+            isUpdating = true;
+            try {
+                const res = await fetch(API_BASE);
+                if (!res.ok) throw new Error('Falha ao carregar dados');
+                const data = await res.json();
+                currentData = data.lojas;
+                renderKPIs(data.lojas);
+                renderStatusChart(data.lojasPorStatus);
+                renderLinkStatusChart(data.lojas);
+                renderDailyChart(data.lojas);
+                document.getElementById('last-update').textContent = `Última atualização: ${formatLastUpdate()}`;
+            } catch (error) {
+                console.error('Erro ao carregar dados:', error);
+            } finally {
+                isUpdating = false;
+            }
+        }
+
+        function renderKPIs(lojas) {
+            const total = lojas.length;
+            const on = lojas.filter(l => l.status_link === 'ON').length;
+            const down = lojas.filter(l => l.status_link === 'DOWN').length;
+            const pendente = lojas.filter(l => l.status_controle === '1_Pendente').length;
+
+            document.getElementById('total-lojas').textContent = total;
+            document.getElementById('links-on').textContent = on;
+            document.getElementById('links-down').textContent = down;
+            document.getElementById('status-pendente').textContent = pendente;
+        }
+
+        // Cores harmoniosas para status de controle
+        const STATUS_COLOR_MAP = {
+            '1_Pendente': '#6c757d',     // Cinza
+            '2_Em_Analise': '#fd7e14',   // Laranja
+            '3_Solicitado': '#dc3545',   // Vermelho
+            '4_Solucionado': '#198754',  // Verde
+            '5_Encerrado': '#212529'     // Preto
+        };
+
+        function renderStatusChart(lojasPorStatus) {
+            const labels = lojasPorStatus.map(c => c.title.replace(/^(🟢|🔴|🟠|🟡|⚫)\s*/, ''));
+            const data = lojasPorStatus.map(c => c.lojas.length);
+            const backgroundColors = lojasPorStatus.map(c => STATUS_COLOR_MAP[c.key] || '#6c757d');
+            const borderColors = backgroundColors.map(c => c);
+
+            const ctx = document.getElementById('statusChart').getContext('2d');
+
+            if (!statusChartInstance) {
+                statusChartInstance = new Chart(ctx, {
+                    type: 'doughnut',
+                    data: {
+                        labels,
+                        datasets: [{
+                            data,
+                            backgroundColor: backgroundColors,
+                            borderColor: borderColors,
+                            borderWidth: 2,
+                            hoverOffset: 12
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: 'bottom',
+                                labels: {
+                                    padding: 15,
+                                    usePointStyle: true,
+                                    font: { size: 12 }
+                                }
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: function (context) {
+                                        return `${context.label}: ${context.parsed} lojas`;
+                                    }
+                                }
+                            }
+                        },
+                        cutout: '60%'
+                    }
+                });
+            } else {
+                statusChartInstance.data.labels = labels;
+                statusChartInstance.data.datasets[0].data = data;
+                statusChartInstance.data.datasets[0].backgroundColor = backgroundColors;
+                statusChartInstance.data.datasets[0].borderColor = borderColors;
+                statusChartInstance.update('none');
+            }
+        }
+
+        function renderLinkStatusChart(lojas) {
+            const counts = { 'ON': 0, 'DOWN': 0, '-----': 0 };
+            lojas.forEach(l => {
+                if (counts.hasOwnProperty(l.status_link)) counts[l.status_link]++;
+            });
+
+            const labels = Object.keys(counts);
+            const data = Object.values(counts);
+            const backgroundColors = {
+                'ON': '#28a745',
+                'DOWN': '#dc3545',
+                '-----': '#6c757d'
+            };
+            const colors = labels.map(l => backgroundColors[l]);
+
+            const ctx = document.getElementById('linkStatusChart').getContext('2d');
+
+            if (!linkStatusChartInstance) {
+                linkStatusChartInstance = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels,
+                        datasets: [{
+                            label: 'Quantidade de Links',
+                            data,
+                            backgroundColor: colors,
+                            borderColor: colors.map(c => c),
+                            borderWidth: 1,
+                            borderRadius: 6,
+                            borderSkipped: false
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        indexAxis: 'x',
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                ticks: { stepSize: 1, font: { size: 11 } },
+                                grid: { color: 'rgba(0,0,0,0.05)' }
+                            },
+                            x: {
+                                grid: { display: false },
+                                ticks: { font: { size: 12 } }
+                            }
+                        },
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                callbacks: {
+                                    label: function (context) {
+                                        return `Links ${context.label}: ${context.parsed.y}`;
+                                    }
+                                }
+                            }
+                        },
+                        animation: {
+                            duration: 800,
+                            easing: 'easeOutQuart'
+                        }
+                    }
+                });
+            } else {
+                linkStatusChartInstance.data.labels = labels;
+                linkStatusChartInstance.data.datasets[0].data = data;
+                linkStatusChartInstance.data.datasets[0].backgroundColor = colors;
+                linkStatusChartInstance.data.datasets[0].borderColor = colors;
+                linkStatusChartInstance.update('none');
+            }
+        }
+
+        function renderDailyChart(lojas) {
+            const today = new Date();
+            const dates = [];
+            const counts = [];
+
+            for (let i = 6; i >= 0; i--) {
+                const date = new Date(today);
+                date.setDate(today.getDate() - i);
+                const fmt = date.toISOString().split('T')[0];
+                dates.push(fmt);
+                counts.push(0);
+            }
+
+            lojas.forEach(l => {
+                const datePart = l.data_criacao.split('T')[0];
+                const idx = dates.indexOf(datePart);
+                if (idx !== -1) counts[idx]++;
+            });
+
+            const displayLabels = dates.map(d => {
+                const dt = new Date(d);
+                return dt.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
+            });
+
+            const ctx = document.getElementById('dailyChart').getContext('2d');
+
+            if (!dailyChartInstance) {
+                dailyChartInstance = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: displayLabels,
+                        datasets: [{
+                            label: 'Novos Registros por Dia',
+                            data: counts,
+                            borderColor: '#0d6efd',
+                            backgroundColor: 'rgba(13, 110, 253, 0.1)',
+                            tension: 0.4,
+                            fill: true,
+                            borderWidth: 3,
+                            pointRadius: 4,
+                            pointHoverRadius: 6
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                ticks: { stepSize: 1, font: { size: 11 } },
+                                grid: { color: 'rgba(0,0,0,0.05)' }
+                            },
+                            x: {
+                                grid: { display: false },
+                                ticks: { font: { size: 11 } }
+                            }
+                        },
+                        plugins: {
+                            legend: {
+                                labels: { font: { size: 12 } }
+                            },
+                            tooltip: {
+                                mode: 'index',
+                                intersect: false
+                            }
+                        },
+                        interaction: {
+                            mode: 'nearest',
+                            axis: 'x',
+                            intersect: false
+                        },
+                        animation: {
+                            duration: 1000,
+                            easing: 'easeOutQuart'
+                        }
+                    }
+                });
+            } else {
+                dailyChartInstance.data.labels = displayLabels;
+                dailyChartInstance.data.datasets[0].data = counts;
+                dailyChartInstance.update('none');
+            }
+        }
+
+        function showFilteredModal(filterType) {
+            const modal = new bootstrap.Modal(document.getElementById('filterModal'));
+            const titleEl = document.getElementById('filterModalTitle');
+            const contentEl = document.getElementById('filterModalContent');
+
+            let filteredLojas = [];
+            let title = '';
+
+            switch (filterType) {
+                case 'all':
+                    title = 'Todas as Lojas';
+                    filteredLojas = currentData;
+                    break;
+                case 'ON':
+                    title = 'Links ON';
+                    filteredLojas = currentData.filter(l => l.status_link === 'ON');
+                    break;
+                case 'DOWN':
+                    title = 'Links DOWN';
+                    filteredLojas = currentData.filter(l => l.status_link === 'DOWN');
+                    break;
+                case 'pendente':
+                    title = 'Status Pendente';
+                    filteredLojas = currentData.filter(l => l.status_controle === '1_Pendente');
+                    break;
+                default:
+                    title = 'Filtro Desconhecido';
+                    filteredLojas = [];
+            }
+
+            titleEl.textContent = title;
+
+            if (filteredLojas.length === 0) {
+                contentEl.innerHTML = '<div class="alert alert-info">Nenhuma loja encontrada com esse filtro.</div>';
+            } else {
+                contentEl.innerHTML = `
+                    <div class="table-responsive">
+                        <table class="table table-striped table-hover">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Loja</th>
+                                    <th>Status Link</th>
+                                    <th>Provedor</th>
+                                    <th>Status Controle</th>
+                                    <th>Data Criação</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${filteredLojas.map(loja => `
+                                    <tr>
+                                        <td><strong>${loja.nome}</strong></td>
+                                        <td><span class="${getLinkStatusClass(loja.status_link)}">${loja.status_link}</span></td>
+                                        <td>${loja.provedor}</td>
+                                        <td><span class="${loja.status_cor} text-white p-1 rounded small">${loja.status_titulo.replace(/^(🟢|🔴|🟠|🟡|⚫)\s*/, '')}</span></td>
+                                        <td>${formatDate(loja.data_criacao)}</td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                `;
+            }
+
+            modal.show();
+        }
+
+        function getLinkStatusClass(status) {
+            switch (status) {
+                case 'ON': return 'link-status-on';
+                case 'DOWN': return 'link-status-down';
+                default: return 'link-status-default';
+            }
+        }
+
+        function formatDate(isoString) {
+            if (!isoString) return 'N/A';
+            const date = new Date(isoString);
+            return date.toLocaleDateString('pt-BR') + ' ' + date.toLocaleTimeString('pt-BR').substring(0, 5);
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadDashboardData();
+            setInterval(loadDashboardData, 15000);
+        });
+    </script>
+</body>
+
+</html>
